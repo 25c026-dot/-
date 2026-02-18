@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>ポケモン図鑑</title>
+<style>
+body { font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif; background: #f0f0f0; margin: 0; padding: 20px; }
+h1 { margin-bottom: 8px; }
+#controls { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+#searchBox, #regionSelect { padding: 8px; font-size: 14px; border: 2px solid #ccc; border-radius: 6px; }
+#typeBadges { margin-bottom: 8px; }
+.type-badge { display: inline-block; margin: 4px 4px 4px 0; padding: 4px 8px; border-radius: 12px; font-size: 14px; color: #fff; cursor: pointer; border: 2px solid transparent; transition: 0.2s; user-select: none; }
+.type-badge.selected { border-color: #000; transform: scale(1.1); box-shadow: 0 0 5px rgba(0,0,0,0.5); }
+#pokedex { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-start; }
+.pokemon { background: #fff; border-radius: 8px; padding: 6px; width: 140px; box-shadow: 0 2px 4px rgba(0,0,0,0.15); text-align: center; font-size: 14px; transition: transform 0.3s ease-in-out; cursor: pointer; border: 1px solid #ddd; }
+.pokemon:hover { transform: scale(1.05); border-color: #007bff; }
+.pokemon img { width: 80px; height: 80px; }
+.pokedex-number { font-size: 12px; color: #555; margin-bottom: 2px; }
+.types { margin-top: 4px; display: flex; justify-content: center; gap: 4px; flex-wrap: wrap; }
+.type { padding: 2px 6px; border-radius: 4px; font-size: 12px; color: #fff; }
+
+/* タイプカラー設定 */
+.ノーマル { background: #A8A878; } .ほのお { background: #F08030; } .みず { background: #6890F0; } .くさ { background: #78C850; } .でんき { background: #F8D030; color: #000; } .こおり { background: #98D8D8; color: #000; } .かくとう { background: #C03028; } .どく { background: #A040A0; } .じめん { background: #E0C068; color: #000; } .ひこう { background: #A890F0; } .エスパー { background: #F85888; } .むし { background: #A8B820; } .いわ { background: #B8A038; } .ゴースト { background: #705898; } .ドラゴン { background: #7038F8; } .あく { background: #705848; } .はがね { background: #B8B8D0; color: #000; } .フェアリー { background: #EE99AC; }
+
+#toBottomBtn, #toTopBtn { position: fixed; right: 20px; padding: 10px 14px; font-size: 16px; border: none; border-radius: 8px; background: #007bff; color: white; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.3); z-index: 9999; }
+#toBottomBtn { bottom: 20px; } #toTopBtn { bottom: 70px; }
+
+/* ボタン類のデザイン */
+#reverseOrderBtn, #randomPokemonBtn, #backToListBtn { padding: 8px 16px; font-size: 14px; border: none; border-radius: 6px; cursor: pointer; transition: 0.3s; color: white; }
+#reverseOrderBtn { background-color: #ff6347; }
+#reverseOrderBtn:hover { background-color: #e55342; }
+#randomPokemonBtn { background-color: #32CD32; }
+#randomPokemonBtn:hover { background-color: #28A745; }
+#backToListBtn { background-color: #6c757d; display: none; } /* デフォルトは非表示 */
+#backToListBtn:hover { background-color: #5a6268; }
+
+/* モーダル */
+#evoModal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); justify-content:center; align-items:center; z-index:10000; }
+#evoModal .modalContent { background:#fff; border-radius:10px; padding:20px; position:relative; max-width:95%; width:95%; max-height:90vh; overflow-y:auto; text-align:center; }
+#closeModal { position:absolute; top:10px; right:10px; font-size:24px; background:none; border:none; cursor:pointer; font-weight: bold; z-index: 10; }
+#evoContainer { display: flex; justify-content: center; align-items: flex-start; padding: 10px; min-height: 100px; }
+
+/* タイプ相性表示エリア */
+#typeChartArea { margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid #eee; }
+.weakness-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; margin: 4px 0; gap: 6px; }
+.weakness-label { font-size: 12px; font-weight: bold; width: 60px; text-align: right; margin-right: 4px; }
+.multiplier-badge { font-size: 10px; padding: 2px 4px; border-radius: 4px; color: #fff; margin-right: 2px; }
+.x4 { background: #d32f2f; } .x2 { background: #f44336; } 
+.x05 { background: #1976d2; } .x025 { background: #0288d1; } .x0 { background: #616161; }
+
+/* === 分岐進化ツリー用CSS === */
+.tree-node { display: flex; align-items: center; gap: 10px; }
+.tree-children { display: flex; flex-direction: column; gap: 15px; justify-content: center; }
+.tree-connection { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 80px; margin: 0 5px; }
+.tree-arrow { font-size: 20px; color: #888; font-weight: bold; margin: 2px 0; }
+.tree-condition {
+    font-size: 10px; color: #333; background: #f1f8ff; padding: 5px;
+    border-radius: 4px; border: 1px solid #d0e3ff;
+    white-space: pre-wrap; text-align: center; max-width: 140px; line-height: 1.3;
+}
+.form-note { font-weight: bold; color: #d63384; display: block; margin-top: 2px; }
+
+/* 区切り線 */
+.or-sep { 
+    display: flex; align-items: center; color: #888; font-size: 10px; margin: 4px 0; 
+}
+.or-sep::before, .or-sep::after {
+    content: ""; flex: 1; border-bottom: 1px dashed #ccc; margin: 0 4px;
+}
+</style>
+</head>
+<body>
+
+<h1>ポケモン図鑑</h1>
+
+<div id="controls">
+  <input type="text" id="searchBox" placeholder="名前 または 番号 で検索…">
+  <select id="regionSelect">
+    <option value="all">すべての地域</option>
+    <option value="kanto">カントー地方</option>
+    <option value="johto">ジョウト地方</option>
+    <option value="hoenn">ホウエン地方</option>
+    <option value="sinnoh">シンオウ地方</option>
+    <option value="unova">イッシュ地方</option>
+    <option value="kalos">カロス地方</option>
+    <option value="alola">アローラ地方</option>
+    <option value="galar">ガラル地方</option>
+    <option value="paldea">パルデア地方</option>
+  </select>
+  <button id="reverseOrderBtn">順番を逆にする</button>
+  <button id="randomPokemonBtn">おすすめポケモン</button>
+  <button id="backToListBtn">← 一覧に戻る</button>
+</div>
+
+<div id="typeBadges"></div>
+<div id="pokedex"></div>
+
+<button id="toBottomBtn">↓ 一番下へ</button>
+<button id="toTopBtn">↑ トップへ</button>
+
+<div id="evoModal">
+  <div class="modalContent">
+    <button id="closeModal">×</button>
+    <div id="targetPokemonInfo"></div> <div id="typeChartArea"></div>     <h2 style="margin:10px 0; font-size:18px;">進化チェーン</h2>
+    <div id="evoContainer"></div>      </div>
+</div>
+
+<script>
+const totalCount = 1025;
+const pokedex = document.getElementById("pokedex");
+const searchInput = document.getElementById("searchBox");
+const regionSelect = document.getElementById("regionSelect");
+const typeBadgesDiv = document.getElementById("typeBadges");
+const reverseOrderBtn = document.getElementById("reverseOrderBtn");
+const randomPokemonBtn = document.getElementById("randomPokemonBtn");
+const backToListBtn = document.getElementById("backToListBtn");
+
+let allPokemons = [];
+let currentIndex = 0;
+let isLoading = false;
+let selectedTypes = [];
+let reverseOrder = false;
+
+const regionRanges = { kanto:[1,151], johto:[152,251], hoenn:[252,386], sinnoh:[387,493], unova:[494,649], kalos:[650,721], alola:[722,809], galar:[810,898], paldea:[899,1025] };
+const typeJP = { normal:"ノーマル", fire:"ほのお", water:"みず", grass:"くさ", electric:"でんき", ice:"こおり", fighting:"かくとう", poison:"どく", ground:"じめん", flying:"ひこう", psychic:"エスパー", bug:"むし", rock:"いわ", ghost:"ゴースト", dragon:"ドラゴン", dark:"あく", steel:"はがね", fairy:"フェアリー" };
+
+// --- タイプ相性データ (1:等倍, 2:抜群, 0.5:今ひとつ, 0:無効) ---
+// キーは「防御側」のタイプ
+const typeChart = {
+  "normal":   { fighting: 2, ghost: 0 },
+  "fire":     { water: 2, ground: 2, rock: 2, fire: 0.5, grass: 0.5, ice: 0.5, bug: 0.5, steel: 0.5, fairy: 0.5 },
+  "water":    { electric: 2, grass: 2, fire: 0.5, water: 0.5, ice: 0.5, steel: 0.5 },
+  "grass":    { fire: 2, ice: 2, poison: 2, flying: 2, bug: 2, water: 0.5, electric: 0.5, grass: 0.5, ground: 0.5 },
+  "electric": { ground: 2, electric: 0.5, flying: 0.5, steel: 0.5 },
+  "ice":      { fire: 2, fighting: 2, rock: 2, steel: 2, ice: 0.5 },
+  "fighting": { flying: 2, psychic: 2, fairy: 2, bug: 0.5, rock: 0.5, dark: 0.5 },
+  "poison":   { ground: 2, psychic: 2, grass: 0.5, fighting: 0.5, poison: 0.5, bug: 0.5, fairy: 0.5 },
+  "ground":   { water: 2, grass: 2, ice: 2, poison: 0.5, rock: 0.5, electric: 0 },
+  "flying":   { electric: 2, ice: 2, rock: 2, grass: 0.5, fighting: 0.5, bug: 0.5, ground: 0 },
+  "psychic":  { bug: 2, ghost: 2, dark: 2, fighting: 0.5, psychic: 0.5 },
+  "bug":      { fire: 2, flying: 2, rock: 2, grass: 0.5, fighting: 0.5, ground: 0.5 },
+  "rock":     { water: 2, grass: 2, fighting: 2, ground: 2, steel: 2, normal: 0.5, fire: 0.5, poison: 0.5, flying: 0.5 },
+  "ghost":    { ghost: 2, dark: 2, poison: 0.5, bug: 0.5, normal: 0, fighting: 0 },
+  "dragon":   { ice: 2, dragon: 2, fairy: 2, fire: 0.5, water: 0.5, electric: 0.5, grass: 0.5 },
+  "dark":     { fighting: 2, bug: 2, fairy: 2, ghost: 0.5, dark: 0.5, psychic: 0 },
+  "steel":    { fire: 2, fighting: 2, ground: 2, normal: 0.5, grass: 0.5, ice: 0.5, flying: 0.5, psychic: 0.5, bug: 0.5, rock: 0.5, dragon: 0.5, steel: 0.5, fairy: 0.5, poison: 0 },
+  "fairy":    { poison: 2, steel: 2, fighting: 0.5, bug: 0.5, dark: 0.5, dragon: 0 }
+};
+
+// アイテム辞書
+const evoItemJP = {
+    "fire-stone": "ほのおのいし", "water-stone": "みずのいし", "thunder-stone": "かみなりのいし", "leaf-stone": "リーフのいし", "moon-stone": "つきのいし", "sun-stone": "たいようのいし", "shiny-stone": "ひかりのいし", "dusk-stone": "やみのいし", "dawn-stone": "めざめいし", "ice-stone": "こおりのいし", "oval-stone": "まんまるいし",
+    "kings-rock": "おうじゃのしるし", "metal-coat": "メタルコート", "dragon-scale": "りゅうのウロコ", "up-grade": "アップグレード", "dubious-disc": "あやしいパッチ", "protector": "プロテクター", "electirizer": "エレキブースター", "magmarizer": "マグマブースター", "reaper-cloth": "れいかいのぬの", "prism-scale": "きれいなウロコ", "deep-sea-tooth": "しんかいのキバ", "deep-sea-scale": "しんかいのウロコ", "razor-claw": "するどいツメ", "razor-fang": "するどいキバ", "sachet": "においぶくろ", "whipped-dream": "ホイップポップ", 
+    "tart-apple": "すっぱいりんご", "sweet-apple": "あまーいりんご", "syrupy-apple": "みついりりんご",
+    "cracked-pot": "われたポット", "chipped-pot": "かけたポット", 
+    "masterpiece-teacup": "けっさくのちゃわん", "unremarkable-teacup": "ボンサクのちゃわん",
+    "galarica-cuff": "ガラナツブレス", "galarica-wreath": "ガラナツリース", "galarica-twig": "ガラナツのえだ",
+    "black-augurite": "くろのきせき", "peat-block": "ピートブロック", 
+    "auspicious-armor": "イワイノヨロイ", "malicious-armor": "ノロイノヨロイ", 
+    "leader-crest": "かしらのしるし", "metal-alloy": "ふくごうきんぞく", 
+    "scroll-of-darkness": "あくのじく", "scroll-of-waters": "みずのじく", 
+    "pinnacle-order": "いただきのゆき", "morning-blossom": "あさのめざめ"
+};
+
+const locationJP = {
+    "mt-coronet": "テンガン山", "route-217": "217番道路（氷の岩）", "sinnoh-route-217": "217番道路（氷の岩）", "acuity-lakefront": "エイチ湖のほとり", "eterna-forest": "ハクタイの森（苔むした岩）", "chargestone-cave": "電気石の洞穴", "pinwheel-forest": "ヤグルマの森（苔むした岩）", "twist-mountain": "ネジ山（氷の岩）", "kalos-route-20": "20番道路（苔むした岩）", "frost-cavern": "フロストケイブ（氷の岩）", "kalos-power-plant": "カロス発電所", "lush-jungle": "シェードジャングル（苔むした岩）", "mount-lanakila": "ラナキラマウンテン（氷の岩）", "blush-mountain": "ホテリ山", "vast-poni-canyon": "ポニの大峡谷", "magnetic-field": "特殊な磁場", "moss-rock": "苔むした岩", "ice-rock": "氷の岩", "special-magnetic-field": "特殊な磁場", "mount-coronet": "テンガン山", "snowpoint-temple": "キッサキ神殿", "dusty-bowl": "砂塵の窪地（石のアーチの下）"
+};
+
+const evoMoveJP = {
+    "ancient-power": "げんしのちから", "rollout": "ころがる", "dragon-pulse": "りゅうのはどう", "double-hit": "ダブルアタック", "mimic": "ものまね", "stomp": "ふみつけ", "taunt": "ちょうはつ", "heal-pulse": "いやしのはどう", "razor-wind": "かまいたち", "hyper-voice": "ハイパーボイス", "twin-beam": "ツインビーム", 
+    "rage-fist": "ふんどのこぶし", "psyshield-bash": "バリアーラッシュ", "stone-axe": "がんせきアックス", "infernal-parade": "ひゃっきやこう", "barb-barrage": "どくばりセンボン", "esper-wing": "オーラウイング",
+    "hyper-drill": "ハイパードリル", "dragon-cheer": "ドラゴンエール", "upper-hand": "はやてがえし", "electro-shot": "エレクトロビーム"
+};
+
+const triggerJP = {
+    "shed": "手持ち空き・ボール所持", "spin": "アメざいくを持たせて回転", "tower-of-darkness": "悪の塔", "tower-of-waters": "水の塔", "three-critical-hits": "1戦闘で3回急所", "take-damage": "ダメージを受けて移動", "agile-style-move": "早業で技を使う", "strong-style-move": "力業で技を使う", "recoil-damage": "反動ダメージ蓄積", "level-up": "レベルアップ", "trade": "通信交換", "use-item": "道具を使用", "other": "特殊条件"
+};
+
+const specialEvoJP = {
+    "kingambit": "「かしらのしるし」を持ったキリキザンを3匹倒してレベルアップ", "annihilape": "「ふんどのこぶし」を20回使ってレベルアップ", "palafin": "ユニオンサークル(マルチ)で味方がいる状態でLv38以上", "gholdengo": "コレクレーのコインを999枚所持でレベルアップ", "pawmot": "連れ歩き(レッツゴー)で1000歩以上歩いてレベルアップ", "brambleghast": "連れ歩き(レッツゴー)で1000歩以上歩いてレベルアップ", "rabsca": "連れ歩き(レッツゴー)で1000歩以上歩いてレベルアップ", "maushold": "戦闘に参加せず控え等でレベルアップ(Lv25以上)", "dudunsparce": "「ハイパードリル」を覚えてレベルアップ", "farigiraf": "「ツインビーム」を覚えてレベルアップ", "melmetal": "ポケモンGOでメルタンのアメ400個"
+};
+
+const regionFormCondition = { "perrserker": "ニャース(ガラル)から", "obstagoon": "マッスグマ(ガラル)から", "sirfetchd": "カモネギ(ガラル)から", "mr-rime": "バリヤード(ガラル)から", "cursola": "サニーゴ(ガラル)から", "runerigus": "デスマス(ガラル)から", "clodsire": "ウパー(パルデア)から", "sneasler": "ニューラ(ヒスイ)から", "overqwil": "ハリーセン(ヒスイ)から", "basculegion": "バスラオ(しろすじ)から" };
+
+Object.values(typeJP).forEach(tName=>{
+  const badge=document.createElement("span");
+  badge.className=`type-badge ${tName}`;
+  badge.textContent=tName;
+  badge.addEventListener("click",()=>{
+    const idx=selectedTypes.indexOf(tName);
+    if(idx>=0){selectedTypes.splice(idx,1); badge.classList.remove("selected");}
+    else{selectedTypes.push(tName); badge.classList.add("selected");}
+    updateDisplay();
+  });
+  typeBadgesDiv.appendChild(badge);
+});
+
+async function fetchPokemon(id){
+  try {
+      const [pokeRes,specRes]=await Promise.all([
+        fetch(`https://pokeapi.co/api/v2/pokemon/${id}`),
+        fetch(`https://pokeapi.co/api/v2/pokemon-species/${id}`)
+      ]);
+      if(!pokeRes.ok || !specRes.ok) return null;
+      const pokeData=await pokeRes.json();
+      const speciesData=await specRes.json();
+      const jaNameObj = speciesData.names.find(o=>o.language.name==="ja");
+      return { id, nameJP: jaNameObj?jaNameObj.name:pokeData.name, sprite: pokeData.sprites.front_default, types: pokeData.types.map(t=>typeJP[t.type.name]||t.type.name), typesRaw: pokeData.types.map(t=>t.type.name) }; // rawタイプも保持
+  } catch(e) { return null; }
+}
+async function fetchRandomPokemon(){ 
+    let p = null;
+    while(!p) { p = await fetchPokemon(Math.floor(Math.random()*totalCount)+1); }
+    return p;
+}
+
+// おすすめ表示
+async function showRandomPokemon(){
+    window.removeEventListener("scroll", handleScroll);
+    isRandomMode = true;
+    const p = await fetchRandomPokemon();
+    displayPokemonList([p]);
+    backToListBtn.style.display = "inline-block";
+}
+
+// 一覧に戻る
+function resetToListView() {
+    isRandomMode = false;
+    searchInput.value = "";
+    regionSelect.value = "all";
+    selectedTypes = [];
+    document.querySelectorAll(".type-badge").forEach(b => b.classList.remove("selected"));
+    backToListBtn.style.display = "none";
+    updateDisplay(); 
+    window.addEventListener("scroll", handleScroll);
+}
+
+function createPokemonCard(p){
+  const div=document.createElement("div");
+  div.className="pokemon";
+  div.id = `poke-${p.id}`; 
+  div.innerHTML=`<div class="pokedex-number">No.${String(p.id).padStart(3,"0")}</div>
+    <img src="${p.sprite}" alt="${p.nameJP}">
+    <div>${p.nameJP}</div>
+    <div class="types">${p.types.map(t=>`<span class="type ${t}">${t}</span>`).join("")}</div>`;
+  div.addEventListener("click",()=>showEvolutionTree(p.id, p)); // ポケモンデータも渡す
+  return div;
+}
+
+// ==========================================
+// タイプ相性計算ロジック
+// ==========================================
+function renderTypeChart(typesRaw) {
+    const effectiveness = {};
+    // 全タイプの初期倍率を1.0に設定
+    Object.keys(typeJP).forEach(t => effectiveness[t] = 1.0);
+
+    // 実際のタイプ（英語名）で計算
+    typesRaw.forEach(defType => {
+        const relations = typeChart[defType];
+        if (relations) {
+            Object.keys(effectiveness).forEach(atkType => {
+                // 英名に変換して照合
+                const atkTypeKey = Object.keys(typeJP).find(key => typeJP[key] === typeJP[atkType]); // 日本語キーから英語キーへ逆引き...非効率だがtypeJPのキーが英語なのでそれを使う
+                
+                // typeJPのキーは英語(normal, fire...)なのでそのまま使える
+                let multiplier = 1.0;
+                if (relations[atkType] !== undefined) {
+                    multiplier = relations[atkType];
+                }
+                effectiveness[atkType] *= multiplier;
+            });
+        }
+    });
+
+    // グループ化
+    const groups = { x4: [], x2: [], x05: [], x025: [], x0: [] };
+    Object.keys(effectiveness).forEach(type => {
+        const mag = effectiveness[type];
+        if (mag === 4) groups.x4.push(typeJP[type]);
+        else if (mag === 2) groups.x2.push(typeJP[type]);
+        else if (mag === 0.5) groups.x05.push(typeJP[type]);
+        else if (mag === 0.25) groups.x025.push(typeJP[type]);
+        else if (mag === 0) groups.x0.push(typeJP[type]);
+    });
+
+    let html = '<h3 style="font-size:14px; margin:5px 0;">タイプ相性（防御）</h3>';
+    
+    if (groups.x4.length > 0) html += `<div class="weakness-row"><span class="weakness-label">4倍:</span> ${groups.x4.map(t => `<span class="type ${t} multiplier-badge x4">${t}</span>`).join("")}</div>`;
+    if (groups.x2.length > 0) html += `<div class="weakness-row"><span class="weakness-label">2倍:</span> ${groups.x2.map(t => `<span class="type ${t} multiplier-badge x2">${t}</span>`).join("")}</div>`;
+    // 等倍は表示しない
+    if (groups.x05.length > 0) html += `<div class="weakness-row"><span class="weakness-label">0.5倍:</span> ${groups.x05.map(t => `<span class="type ${t} multiplier-badge x05">${t}</span>`).join("")}</div>`;
+    if (groups.x025.length > 0) html += `<div class="weakness-row"><span class="weakness-label">0.25倍:</span> ${groups.x025.map(t => `<span class="type ${t} multiplier-badge x025">${t}</span>`).join("")}</div>`;
+    if (groups.x0.length > 0) html += `<div class="weakness-row"><span class="weakness-label">0倍:</span> ${groups.x0.map(t => `<span class="type ${t} multiplier-badge x0">${t}</span>`).join("")}</div>`;
+
+    if (Object.values(groups).every(g => g.length === 0)) {
+        html += '<div style="font-size:12px; color:#777;">弱点・耐性なし</div>';
+    }
+
+    return html;
+}
+
+// ==========================================
+// 進化ツリー処理
+// ==========================================
+
+const moveNameCache = {};
+const itemNameCache = {};
+
+async function getMoveNameJP(moveName, moveUrl) {
+    if (evoMoveJP[moveName]) return evoMoveJP[moveName];
+    if (moveNameCache[moveName]) return moveNameCache[moveName];
+    try {
+        const res = await fetch(moveUrl);
+        const data = await res.json();
+        const ja = data.names.find(x => x.language.name === "ja");
+        const finalName = ja ? ja.name : moveName;
+        moveNameCache[moveName] = finalName;
+        return finalName;
+    } catch { return moveName; }
+}
+
+async function getItemNameJP(itemName, itemUrl) {
+    if (evoItemJP[itemName]) return evoItemJP[itemName];
+    if (itemNameCache[itemName]) return itemNameCache[itemName];
+    try {
+        const res = await fetch(itemUrl);
+        const data = await res.json();
+        const ja = data.names.find(x => x.language.name === "ja");
+        const finalName = ja ? ja.name : itemName;
+        itemNameCache[itemName] = finalName;
+        return finalName;
+    } catch { return itemName; }
+}
+
+async function getConditionText(detailsArray, targetSpeciesName) {
+    if (specialEvoJP[targetSpeciesName]) { return specialEvoJP[targetSpeciesName]; }
+    if (!detailsArray || detailsArray.length === 0) return "";
+    const conditionsSet = new Set();
+    async function getName(url) {
+        try {
+            const r = await fetch(url);
+            const d = await r.json();
+            const ja = d.names.find(x => x.language.name === "ja");
+            return ja ? ja.name : d.name;
+        } catch { return "???"; }
+    }
+    let isToxtricity = targetSpeciesName === "toxtricity";
+
+    for (const details of detailsArray) {
+        const conds = [];
+        let formNote = ""; 
+        let moveHandled = false; 
+
+        if (details.min_level) conds.push(`Lv.${details.min_level}`);
+        if (details.min_happiness || details.min_affection) conds.push("なつき度・なかよし度");
+        if (details.item) {
+            const iName = await getItemNameJP(details.item.name, details.item.url);
+            conds.push(`使う: ${iName}`);
+        }
+        if (details.held_item) {
+            const iName = await getItemNameJP(details.held_item.name, details.held_item.url);
+            conds.push(`持物: ${iName}`);
+        }
+        if (details.location) {
+            let locName = locationJP[details.location.name];
+            if (!locName) {
+                const rawName = details.location.name;
+                if (rawName.match(/(?:.*-)?route-(\d+)/)) {
+                    locName = rawName.replace(/(?:.*-)?route-(\d+)/, "$1番道路");
+                } else {
+                    locName = rawName;
+                }
+            }
+            conds.push(`場所: ${locName}`);
+        }
+        if (details.trigger && details.trigger.name === "trade") {
+            if (details.trade_species) {
+                const p = await getName(details.trade_species.url);
+                conds.push(`${p}と通信交換`);
+            } else {
+                conds.push(`通信交換`);
+            }
+        }
+        if (details.time_of_day === "day") {
+            conds.push("日中");
+            if (targetSpeciesName === "lycanroc") formNote = "（まひるのすがた）";
+        }
+        if (details.time_of_day === "night") {
+            if (details.item?.name === "peat-block") {
+                conds.push("満月の夜");
+            } else {
+                if (details.item?.name !== "peat-block") conds.push("夜"); 
+            }
+            if (targetSpeciesName === "lycanroc") formNote = "（まよなかのすがた）";
+        }
+        if (details.time_of_day === "dusk") {
+            conds.push("夕方");
+            if (targetSpeciesName === "lycanroc") formNote = "（たそがれのすがた）";
+        }
+        if (typeof details.min_moon_phase === 'number' && details.min_moon_phase >= 14) {
+             if (!conds.includes("満月の夜")) conds.push("満月の夜");
+        }
+        if (details.gender === 1) conds.push("♀のみ");
+        if (details.gender === 2) conds.push("♂のみ");
+
+        if (details.trigger && (details.trigger.name === "agile-style-move" || details.trigger.name === "strong-style-move")) {
+            let moveName = "特定の技";
+            if (details.known_move) {
+                moveName = await getMoveNameJP(details.known_move.name, details.known_move.url);
+            }
+            const styleName = details.trigger.name === "agile-style-move" ? "早業" : "力業";
+            conds.push(`「${moveName}」を${styleName}で20回`);
+            moveHandled = true; 
+        }
+        if (!moveHandled) {
+            if (details.known_move) {
+                const mName = await getMoveNameJP(details.known_move.name, details.known_move.url);
+                conds.push(`技「${mName}」`);
+            }
+            if (details.known_move_type) conds.push(`技タイプ: ${typeJP[details.known_move_type.name] || details.known_move_type.name}`);
+        }
+        if (details.needs_overworld_rain) conds.push("雨");
+        if (details.min_beauty) conds.push("うつくしさ");
+        if (typeof details.relative_physical_stats === 'number') {
+            if (details.relative_physical_stats === 1) conds.push("攻 > 防");
+            if (details.relative_physical_stats === -1) conds.push("攻 < 防");
+            if (details.relative_physical_stats === 0) conds.push("攻 = 防");
+        }
+        if (details.party_species) {
+            const p = await getName(details.party_species.url);
+            conds.push(`手持ち: ${p}`);
+        }
+        if (details.party_type) conds.push(`手持ち: ${typeJP[details.party_type.name] || details.party_type.name}`);
+        if (details.turn_upside_down) conds.push("逆さま");
+
+        if (details.trigger && details.trigger.name !== "level-up" && details.trigger.name !== "use-item" && details.trigger.name !== "trade" && !moveHandled) {
+             if (triggerJP[details.trigger.name]) {
+                 conds.push(triggerJP[details.trigger.name]);
+             }
+        } 
+        if (conds.length === 0 && details.trigger && !moveHandled) {
+             const tName = triggerJP[details.trigger.name] || `特殊: ${details.trigger.name}`;
+             if (details.trigger.name === "trade") {
+                 conds.push("通信交換");
+             } else {
+                 conds.push(tName);
+             }
+        } else if (details.trigger && details.trigger.name === "level-up" && conds.length > 0 && !conds.some(c=>c.startsWith("Lv."))) {
+             conds.unshift("レベルアップ");
+        }
+
+        if (regionFormCondition[targetSpeciesName]) {
+            formNote = regionFormCondition[targetSpeciesName];
+        }
+        if (isToxtricity) {
+            formNote = "（性格で姿変化）";
+        }
+        if (targetSpeciesName === "lycanroc" && !formNote && conds.includes("夕方")) {
+             formNote = "（たそがれのすがた）";
+        }
+
+        let finalString = conds.join("\n+ ");
+        finalString = finalString.trim();
+        if (formNote) finalString += ` <span class="form-note">${formNote}</span>`;
+        if(finalString) conditionsSet.add(finalString);
+    }
+
+    let finalArray = Array.from(conditionsSet);
+    const hasStyleCondition = finalArray.some(s => s.includes("早業") || s.includes("力業"));
+    if (hasStyleCondition) {
+        const styleOnly = finalArray.filter(s => s.includes("早業") || s.includes("力業"));
+        return styleOnly.join('<div class="or-sep">または</div>');
+    }
+    return finalArray.length > 0 ? finalArray.join('<div class="or-sep">または</div>') : "条件不明";
+}
+
+async function buildEvoTreeData(chain) {
+    if (!chain || !chain.species) return null;
+    let pokemonData = null;
+    try {
+        const pokeRes = await fetch(`https://pokeapi.co/api/v2/pokemon/${chain.species.name}`);
+        if(pokeRes.ok) {
+            const pData = await pokeRes.json();
+            const specRes = await fetch(`https://pokeapi.co/api/v2/pokemon-species/${chain.species.name}`);
+            const sData = await specRes.json();
+            const jaName = sData.names.find(o => o.language.name === "ja")?.name || chain.species.name;
+            pokemonData = {
+                id: pData.id,
+                nameJP: jaName,
+                sprite: pData.sprites.front_default,
+                types: pData.types.map(t => typeJP[t.type.name] || t.type.name)
+            };
+        }
+    } catch (e) {
+        pokemonData = { id:0, nameJP: chain.species.name, sprite: "", types: [] };
+    }
+    const children = [];
+    const evolvesTo = chain.evolves_to || [];
+    await Promise.all(evolvesTo.map(async (nextChain) => {
+        const childNode = await buildEvoTreeData(nextChain);
+        let conditionText = "";
+        if (nextChain.evolution_details && nextChain.evolution_details.length > 0) {
+            conditionText = await getConditionText(nextChain.evolution_details, nextChain.species.name);
+        }
+        if (childNode) {
+            children.push({
+                node: childNode,
+                condition: conditionText
+            });
+        }
+    }));
+    children.sort((a,b) => a.node.id - b.node.id);
+    return { ...pokemonData, children: children };
+}
+
+function renderTreeHTML(treeData) {
+    if (!treeData) return document.createElement("div");
+    const container = document.createElement("div");
+    container.className = "tree-node";
+    const card = document.createElement("div");
+    card.className = "pokemon";
+    card.innerHTML = `
+        <div class="pokedex-number">No.${String(treeData.id).padStart(3, "0")}</div>
+        ${treeData.sprite ? `<img src="${treeData.sprite}" alt="${treeData.nameJP}">` : '<div style="height:80px;line-height:80px;">?</div>'}
+        <div>${treeData.nameJP}</div>
+        <div class="types">${treeData.types.map(t => `<span class="type ${t}">${t}</span>`).join("")}</div>
+    `;
+    if (treeData.id !== 0) {
+        card.addEventListener("click", () => {
+            const target = document.getElementById(`poke-${treeData.id}`);
+            if (target) {
+                target.scrollIntoView({ behavior: "smooth", block: "center" });
+                document.getElementById("evoModal").style.display = "none";
+            }
+        });
+    }
+    container.appendChild(card);
+    if (treeData.children && treeData.children.length > 0) {
+        const childrenContainer = document.createElement("div");
+        childrenContainer.className = "tree-children";
+        treeData.children.forEach(child => {
+            const childWrapper = document.createElement("div");
+            childWrapper.className = "tree-node";
+            const connection = document.createElement("div");
+            connection.className = "tree-connection";
+            connection.innerHTML = `<div class="tree-condition">${child.condition || "条件不明"}</div><div class="tree-arrow">→</div>`;
+            const childNodeHTML = renderTreeHTML(child.node);
+            childWrapper.appendChild(connection);
+            childWrapper.appendChild(childNodeHTML);
+            childrenContainer.appendChild(childWrapper);
+        });
+        container.appendChild(childrenContainer);
+    }
+    return container;
+}
+
+// ★モーダル表示（ポケモンデータ受け取り追加）
+async function showEvolutionTree(pokemonId, pokemonData = null){
+  const modal = document.getElementById("evoModal");
+  const container = document.getElementById("evoContainer");
+  const typeChartArea = document.getElementById("typeChartArea");
+  const targetInfo = document.getElementById("targetPokemonInfo");
+  
+  modal.style.display="flex";
+  container.innerHTML = "<div>データを読み込んでいます...</div>";
+  typeChartArea.innerHTML = "";
+  targetInfo.innerHTML = "";
+
+  // クリックされたポケモンの基本情報とタイプ相性を表示
+  let currentPoke = pokemonData;
+  if (!currentPoke) {
+      currentPoke = await fetchPokemon(pokemonId);
+  }
+  
+  if (currentPoke) {
+      // 選択中ポケモンの表示
+      targetInfo.innerHTML = `
+        <div style="display:flex; justify-content:center; align-items:center; gap:10px; margin-bottom:10px;">
+            <img src="${currentPoke.sprite}" style="width:60px;height:60px;">
+            <div style="text-align:left;">
+                <div style="font-weight:bold; font-size:18px;">${currentPoke.nameJP}</div>
+                <div class="types">${currentPoke.types.map(t=>`<span class="type ${t}">${t}</span>`).join("")}</div>
+            </div>
+        </div>
+      `;
+      // タイプ相性計算と表示
+      if (currentPoke.typesRaw) {
+          typeChartArea.innerHTML = renderTypeChart(currentPoke.typesRaw);
+      }
+  }
+  
+  try {
+      const speciesRes = await fetch(`https://pokeapi.co/api/v2/pokemon-species/${pokemonId}`);
+      if (!speciesRes.ok) throw new Error("Species not found");
+      const speciesData = await speciesRes.json();
+      
+      if (!speciesData.evolution_chain) throw new Error("進化情報なし");
+
+      const evoRes = await fetch(speciesData.evolution_chain.url);
+      const evoData = await evoRes.json();
+
+      const treeData = await buildEvoTreeData(evoData.chain);
+
+      container.innerHTML = "";
+      container.appendChild(renderTreeHTML(treeData));
+
+  } catch(e) {
+      console.error(e);
+      container.innerHTML = `<div style="color:red;">読み込みエラー: ${e.message}</div>`;
+  }
+}
+
+document.getElementById("closeModal").addEventListener("click", () => {
+  document.getElementById("evoModal").style.display = "none";
+});
+
+function displayPokemonList(list){
+  pokedex.innerHTML="";
+  list.forEach(p => { if(p) pokedex.appendChild(createPokemonCard(p)); });
+}
+
+function updateDisplay(){
+  const keyword = searchInput.value.trim().toLowerCase();
+  const selectedRegion = regionSelect.value;
+  
+  // フィルターがかかっているか判定
+  const hasFilter = keyword !== "" || selectedRegion !== "all" || selectedTypes.length > 0;
+
+  const filtered = allPokemons.filter(p => {
+    if(!p) return false;
+    const numStr = String(p.id).padStart(3, "0");
+    const nameOK = p.nameJP.toLowerCase().includes(keyword);
+    const numOK = numStr.includes(keyword) || String(p.id).includes(keyword);
+    const typeOK = selectedTypes.length === 0 || selectedTypes.every(t => p.types.includes(t));
+    const regionOK = selectedRegion === "all" || (p.id >= regionRanges[selectedRegion][0] && p.id <= regionRanges[selectedRegion][1]);
+    return (nameOK || numOK) && typeOK && regionOK;
+  });
+  if (reverseOrder) filtered.reverse();
+  displayPokemonList(filtered);
+  
+  // ★ボタン制御ロジック
+  if (!isRandomMode) {
+      if (hasFilter) {
+          backToListBtn.style.display = "inline-block";
+      } else {
+          backToListBtn.style.display = "none";
+      }
+  }
+}
+
+async function loadNext(batchSize = 50){
+  if (isLoading) return;
+  isLoading = true;
+  for (let i = currentIndex + 1; i <= currentIndex + batchSize && i <= totalCount; i++) {
+      const p = await fetchPokemon(i);
+      if(p) allPokemons.push(p);
+  }
+  currentIndex += batchSize;
+  isLoading = false;
+  updateDisplay();
+  if (currentIndex >= totalCount) window.removeEventListener("scroll", handleScroll);
+}
+
+reverseOrderBtn.addEventListener("click", () => { reverseOrder = !reverseOrder; updateDisplay(); });
+randomPokemonBtn.addEventListener("click", showRandomPokemon);
+backToListBtn.addEventListener("click", resetToListView); 
+
+function handleScroll() {
+  if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 100) loadNext();
+}
+
+document.getElementById("toTopBtn").addEventListener("click", () => { window.scrollTo({ top: 0, behavior: "smooth" }); });
+document.getElementById("toBottomBtn").addEventListener("click", () => { window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" }); });
+searchInput.addEventListener("input", updateDisplay);
+regionSelect.addEventListener("change", updateDisplay);
+
+loadNext();
+window.addEventListener("scroll", handleScroll);
+</script>
+
+</body>
+</html>
